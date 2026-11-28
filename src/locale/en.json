@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session export folder",
+    "description": "Adds a row to both the conversation header “…” menu and the sidebar Session row “…” menu: exports the Session as a folder (transcript.md + media/) and copies its absolute path; exports older than 3 days are pruned."
+  }
+}

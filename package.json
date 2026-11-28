@@ -1,0 +1,52 @@
+{
+  "name": "dsh-session-path-export",
+  "version": "1.1.0",
+  "description": "Session export folder: one row in both the conversation header “…” menu and the sidebar Session row “…” menu writes the transcript plus its images to a folder and copies the absolute path.",
+  "type": "module",
+  "license": "MIT",
+  "author": "monta-6969",
+  "homepage": "https://github.com/monta-6969/dsh-session-path-export",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/monta-6969/dsh-session-path-export.git"
+  },
+  "bugs": {
+    "url": "https://github.com/monta-6969/dsh-session-path-export/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "session",
+    "export",
+    "markdown"
+  ],
+  "engines": {
+    "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./client": "./src/client.js",
+    "./locale/*.json": "./src/locale/*.json",
+    "./icon": "./src/icon.svg",
+    "./cordis.patch.yml": "./src/cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./src/cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-context-menu"
+      ]
+    }
+  }
+}
