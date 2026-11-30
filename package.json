@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-path-export",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Session export folder: one row in both the conversation header “…” menu and the sidebar Session row “…” menu writes the transcript plus its images to a folder and copies the absolute path.",
   "type": "module",
   "license": "MIT",
