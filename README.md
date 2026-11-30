@@ -40,15 +40,16 @@ session-d1b7995b-.../
 
 ## 装上
 
+已经发布到 npm，直接装：
+
 ```
-dsh plugin install link:C:\Users\mota\Desktop\工程自动化\插件\dsh-session-path-export
+dsh plugin add dsh-session-path-export
 ```
 
-或手工在 `C:\Users\mota\.dsh\profiles\desktop\package.json` 加：
+从源码装（把路径换成你自己的克隆位置）：
 
-```json
-"dependencies": { "dsh-session-path-export": "link:C:/Users/mota/Desktop/工程自动化/插件/dsh-session-path-export" }
-"dsh": { "profile": { "bundles": [ "dsh-session-path-export" ] } }
+```
+dsh plugin add link:<你本机存放这个仓库的目录>
 ```
 
 之后重启 DeepSeek Harness（客户端 bundle 启动时加载一次，不重启看不到新菜单行）。
