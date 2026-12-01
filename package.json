@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-path-export",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "description": "Session export folder: one row in both the conversation header “…” menu and the sidebar Session row “…” menu writes the transcript plus its images to a folder and copies the absolute path.",
   "type": "module",
   "license": "MIT",
@@ -31,6 +31,9 @@
     "./icon": "./src/icon.svg",
     "./cordis.patch.yml": "./src/cordis.patch.yml",
     "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "node --test \"src/test/*.test.mjs\""
   },
   "files": [
     "src",

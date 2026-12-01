@@ -28,8 +28,9 @@ session-d1b7995b-.../
 
 - 文本来自官方 `/api/session.markdown`（不自己造一份 Markdown），所以与「复制会话为 Markdown」完全一致。
 - 图片来自 `attachments.readImage`，靠 `[Image: 名字 (宽×高, N bytes)]` 这个官方标签逐条反查替换；对不上的标签原样保留，不会破坏正文。
+- 标签有歧义时**按出现次序**分配：两张同名、同尺寸、同字节数的图片渲染出的标签逐字相同，只有位置能区分。某张图读不出来时，它那一处保留纯文本标签——宁可让人看见「这里没有图」，也不会把后一张的链接顶上去。
 - 宿主端路由 `POST /api/session.export-file`，body 是 `{ sessionId, markdown }`，回 `{ path, transcript, media, mediaFailures, bytes, pruned, retentionDays, ms }`。
-- **3 天后自动清理**：插件启动时扫一次，每次导出成功后顺带扫一次（不用常驻定时器）。只动自己写的目录，`retentionDays` 可配，≤0 关闭。
+- **3 天后自动清理**：插件启动时扫一次，每次导出成功后顺带扫一次（不用常驻定时器）。只删**自己的**导出目录——判据是目录里有本插件写的 `transcript.md`；根目录里的其它文件、其它目录一概不碰，所以把 `outDir` 指到一个你也在用的文件夹也不会丢东西。`retentionDays` 可配，≤0 关闭。
 - 每次导出在 `~/.dsh/exports/.export-log.jsonl` 追加一行（耗时、图片数、失败原因、路径），出问题先看这个文件。
 
 ## 剪贴板

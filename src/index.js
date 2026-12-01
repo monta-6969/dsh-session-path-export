@@ -126,8 +126,17 @@ function collectImageRefs(events) {
  * Replacement is by exact label text, one occurrence at a time, so an export
  * never depends on the transcript's segment ordering staying stable: a label
  * the transcript does not contain is simply left alone.
+ *
+ * The queue holds **one slot per occurrence**, and a slot may be `null` when
+ * that particular attachment could not be read. The label text itself cannot
+ * tell two images apart — two files with the same name, size and dimensions
+ * render to the same string — so dropping a failed one would shift every later
+ * occurrence onto the wrong file and silently link the missing image to a
+ * different picture. A `null` slot therefore leaves the label as plain text:
+ * a visible "no image here" beats a wrong picture.
+ *
  * @param markdown - the shipped transcript text.
- * @param links - label text to the queue of relative media paths.
+ * @param links - label text to the queue of relative media paths (or `null`).
  * @returns the rewritten transcript.
  */
 function rewriteImageLabels(markdown, links) {
@@ -150,9 +159,15 @@ function rewriteImageLabels(markdown, links) {
       break
     }
     const queue = links.get(matched)
+    // One slot per occurrence; the last slot is reused if the transcript holds
+    // more copies of the label than the event stream accounted for.
     const relative = queue.length > 1 ? queue.shift() : queue[0]
-    const alt = matched.slice('[Image: '.length, matched.lastIndexOf(' (')).replace(/\\\]/gu, ']')
-    out += `${rest.slice(0, at)}![${alt}](${relative})`
+    if (typeof relative === 'string') {
+      const alt = matched.slice('[Image: '.length, matched.lastIndexOf(' (')).replace(/\\\]/gu, ']')
+      out += `${rest.slice(0, at)}![${alt}](${relative})`
+    } else {
+      out += `${rest.slice(0, at)}${matched}`
+    }
     rest = rest.slice(at + matched.length)
   }
   return out
@@ -161,10 +176,16 @@ function rewriteImageLabels(markdown, links) {
 /**
  * Delete exported sessions older than the retention window.
  *
- * Each export is one directory (plus any legacy single `.md` file) named after
- * its Session, so a custom `outDir` never loses unrelated entries. `keep` is
- * the export just written and is skipped even if a clock skew made it look
- * stale.
+ * Only *this plugin's own* exports are candidates, and that is narrower than "an
+ * entry in the folder": the README promises a custom `outDir` never loses
+ * unrelated entries, and a bare mtime sweep breaks that promise the moment
+ * someone points `outDir` at a folder they also use for something else — a
+ * four-day-old note sitting beside the exports would simply vanish at startup.
+ *
+ * So an entry qualifies only when it is a **directory** that contains this
+ * plugin's own `transcript.md`. A stray file, an unrelated folder, and a
+ * half-written export that never produced a transcript are all left alone.
+ *
  * @param outDir - export root.
  * @param retentionDays - days to keep; non-positive disables pruning.
  * @param keep - absolute path of the fresh export.
@@ -181,16 +202,19 @@ async function pruneOldExports(outDir, retentionDays, keep = '') {
   const cutoff = Date.now() - retentionDays * DAY_MS
   let removed = 0
   for (const entry of entries) {
-    if (!entry.isDirectory() && !entry.isFile()) continue
+    if (!entry.isDirectory()) continue
     const target = path.join(outDir, entry.name)
     if (target === keep) continue
     try {
+      // The transcript is what makes this directory an export of ours.
+      const transcript = await fs.stat(path.join(target, TRANSCRIPT_NAME))
+      if (!transcript.isFile()) continue
       const stat = await fs.stat(target)
       if (stat.mtimeMs > cutoff) continue
       await fs.rm(target, { recursive: true, force: true })
       removed += 1
     } catch {
-      /* an entry that vanished mid-scan is already pruned */
+      /* not an export of ours, or it vanished mid-scan — either way, leave it */
     }
   }
   return removed
@@ -230,25 +254,32 @@ async function materializeImages({ ctx, sessionId, dir, signal }) {
       const extension = MEDIA_TYPE_EXTENSIONS[ref.mediaType]
       if (extension === undefined) {
         if (failures.length < 5) failures.push(`${id}: unsupported mediaType ${String(ref.mediaType)}`)
-        continue
+        relative = null
+      } else {
+        const file = `${safeFileStem(id)}.${extension}`
+        try {
+          const stored = await attachments.readImage(ref, signal)
+          const bytes = stored?.data
+          if (bytes === undefined) throw new Error('readImage returned no data')
+          await fs.mkdir(mediaDir, { recursive: true })
+          await fs.writeFile(path.join(mediaDir, file), toBytes(bytes))
+          relative = `media/${file}`
+          written += 1
+        } catch (error) {
+          if (failures.length < 5) failures.push(`${id}: ${error instanceof Error ? error.message : String(error)}`)
+          relative = null
+        }
       }
-      const file = `${safeFileStem(id)}.${extension}`
-      try {
-        const stored = await attachments.readImage(ref, signal)
-        const bytes = stored?.data
-        if (bytes === undefined) throw new Error('readImage returned no data')
-        await fs.mkdir(mediaDir, { recursive: true })
-        await fs.writeFile(path.join(mediaDir, file), toBytes(bytes))
-      } catch (error) {
-        if (failures.length < 5) failures.push(`${id}: ${error instanceof Error ? error.message : String(error)}`)
-        continue
-      }
-      relative = `media/${file}`
+      // Cached even when the read failed: retrying the same attachment once per
+      // occurrence would multiply the failure report and change nothing.
       copied.set(id, relative)
-      written += 1
     }
     const label = imageLabel(ref)
     const queue = links.get(label)
+    // One slot per occurrence, in transcript order. Pushing the failure itself
+    // is what keeps the *next* occurrence pointing at its own file: the label
+    // text cannot distinguish two same-named, same-sized images, so only the
+    // position in this queue can.
     if (queue === undefined) links.set(label, [relative])
     else queue.push(relative)
   }
